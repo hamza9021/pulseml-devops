@@ -9,10 +9,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
       - name: Test Backend
         run: cd backend && npm ci && npm test
+
       - name: Build Frontend
         run: cd frontend && npm ci && npm run build
+
       - name: Test ML Service
         run: cd ml-service && pip install -r requirements.txt && pytest
 

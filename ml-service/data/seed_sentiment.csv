@@ -19,11 +19,21 @@ text,label
 "Super helpful feedback loop for improving predictions",positive
 "Reliable health checks and clear status indicators",positive
 "Best developer experience I have had all week",positive
-"The new model version improved F1 score significantly",positive
+"The new model version improved accuracy significantly",positive
 "Simple, fast, and does exactly what it promises",positive
 "Great latency under load and solid uptime",positive
 "Seamless integration between Express and FastAPI",positive
 "Clean code and straightforward deployment steps",positive
+"Fast and reliable deployment with zero downtime",positive
+"Great interface, clean design, and accurate predictions",positive
+"Very smooth experience, fast response, and great uptime",positive
+"Awesome performance, reliable service, and easy monitoring",positive
+"Excellent stability, clean logs, and fast retraining",positive
+"Super clean UI, intuitive workflow, and reliable API",positive
+"Love the fast predictions and seamless Docker setup",positive
+"Great stability and very fast database connectivity",positive
+"Impressive accuracy and smooth automated pipeline",positive
+"Reliable authentication, clean design, and fast load times",positive
 "The build failed again with a cryptic timeout error",negative
 "Terrible latency and frequent connection drops",negative
 "The interface feels sluggish and hard to navigate",negative
@@ -49,3 +59,13 @@ text,label
 "Login page hangs indefinitely when submitting credentials",negative
 "Worst deployment experience I have dealt with",negative
 "Missing environment variables broke the entire stack",negative
+"Slow, buggy, and keeps crashing with timeout errors",negative
+"Terrible performance, poor accuracy, and broken login",negative
+"Frustrating downtime, failed builds, and sluggish UI",negative
+"Constant errors, broken pipeline, and poor documentation",negative
+"Build failed, container crashed, and logs show errors",negative
+"Poor latency, failed health check, and unstable service",negative
+"Awful experience with slow loading and broken endpoints",negative
+"Unstable deployment, crashed server, and terrible uptime",negative
+"Broken build, memory leak, and constant timeout errors",negative
+"Worst release yet with poor accuracy and failed tests",negative
