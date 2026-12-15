@@ -1,0 +1,33 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test Backend
+        run: cd backend && npm ci && npm test
+      - name: Build Frontend
+        run: cd frontend && npm ci && npm run build
+      - name: Test ML Service
+        run: cd ml-service && pip install -r requirements.txt && pytest
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to AWS EC2
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd ~/pulseml-devops
+            git pull origin main
+            docker compose up --build -d
+            docker image prune -f
