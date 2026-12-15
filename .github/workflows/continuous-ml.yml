@@ -1,0 +1,30 @@
+name: Continuous ML Pipeline
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  retrain-and-promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install ML dependencies
+        run: pip install -r ml-service/requirements.txt
+      - name: Retrain & Evaluate Quality Gate
+        env:
+          MONGO_URI: ${{ secrets.MONGO_URI }}
+          ML_MIN_ACCURACY: "0.70"
+        run: python ml-service/train.py
+      - name: Hot-Reload Production ML Service on EC2
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            docker compose -f ~/pulseml-devops/docker-compose.yml exec -T ml-service python -c "import urllib.request; req = urllib.request.Request('http://localhost:8000/retrain', method='POST'); print(urllib.request.urlopen(req).read().decode())"
