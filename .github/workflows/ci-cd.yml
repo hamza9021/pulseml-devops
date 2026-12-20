@@ -58,18 +58,9 @@ jobs:
           docker build -t $ECR_REGISTRY/pulseml-ml:latest ./ml-service
           docker push $ECR_REGISTRY/pulseml-ml:latest
 
-  deploy:
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - name: Deploy to AWS EC2
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          script: |
-            cd ~/pulseml-devops
-            git pull origin main
-            docker compose up --build -d
-            docker image prune -f
+      - name: Deploy to AWS ECS Fargate
+        run: |
+          aws ecs update-service \
+            --cluster pulseml-cluster \
+            --service pulseml-service \
+            --force-new-deployment
