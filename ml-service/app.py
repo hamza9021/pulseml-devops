@@ -47,6 +47,23 @@ class PredictResponse(BaseModel):
     latency_ms: float
 
 
+class BatchPredictRequest(BaseModel):
+    texts: List[str] = Field(..., min_length=1, max_length=200)
+
+
+class BatchPredictItem(BaseModel):
+    text: str
+    prediction: str
+    confidence: float
+    priority: str
+
+
+class BatchPredictResponse(BaseModel):
+    results: List[BatchPredictItem]
+    model_version: str
+    latency_ms: float
+
+
 class FeedbackSample(BaseModel):
     text: str = Field(..., min_length=1, max_length=2000)
     label: str = Field(..., pattern="^(positive|negative)$")
@@ -73,27 +90,62 @@ def model_info():
     return _state["metadata"]
 
 
-@app.post("/predict", response_model=PredictResponse)
-def predict(payload: PredictRequest):
+def _score_texts(texts: List[str]):
     if _state.get("model") is None:
         load_latest_model()
-
     start = time.perf_counter()
     model = _state["model"]
     classes = list(model.classes_)
-    probs = model.predict_proba([payload.text])[0]
+    probs_matrix = model.predict_proba(texts)
+    latency_ms = round((time.perf_counter() - start) * 1000, 2)
+    meta = _state.get("metadata") or {}
+    version = meta.get("version", "1.0.0")
+    return classes, probs_matrix, version, latency_ms
+
+
+@app.post("/predict", response_model=PredictResponse)
+def predict(payload: PredictRequest):
+    classes, probs_matrix, version, latency_ms = _score_texts([payload.text])
+    probs = probs_matrix[0]
     prob_map = {str(cls): round(float(p), 4) for cls, p in zip(classes, probs)}
     best_idx = int(probs.argmax())
     prediction = str(classes[best_idx])
     confidence = round(float(probs[best_idx]), 4)
-    latency_ms = round((time.perf_counter() - start) * 1000, 2)
 
-    meta = _state.get("metadata") or {}
     return PredictResponse(
         prediction=prediction,
         confidence=confidence,
         probabilities=prob_map,
-        model_version=meta.get("version", "1.0.0"),
+        model_version=version,
+        latency_ms=latency_ms,
+    )
+
+
+@app.post("/predict-batch", response_model=BatchPredictResponse)
+def predict_batch(payload: BatchPredictRequest):
+    cleaned = [t.strip() for t in payload.texts if t and t.strip()]
+    if not cleaned:
+        raise HTTPException(status_code=400, detail="At least one non-empty text is required")
+
+    classes, probs_matrix, version, latency_ms = _score_texts(cleaned)
+    results: List[BatchPredictItem] = []
+    for text, probs in zip(cleaned, probs_matrix):
+        best_idx = int(probs.argmax())
+        prediction = str(classes[best_idx])
+        confidence = round(float(probs[best_idx]), 4)
+        priority = "high" if prediction == "negative" and confidence >= 0.75 else "normal"
+        results.append(
+            BatchPredictItem(
+                text=text,
+                prediction=prediction,
+                confidence=confidence,
+                priority=priority,
+            )
+        )
+
+    return BatchPredictResponse(
+        results=results,
+        model_version=version,
         latency_ms=latency_ms,
     )
 

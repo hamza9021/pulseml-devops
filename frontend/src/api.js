@@ -34,6 +34,9 @@ export const api = {
   status: () => request("/ml/status"),
   predict: (text) =>
     request("/ml/predict", { method: "POST", body: JSON.stringify({ text }) }),
+  predictBatch: (texts) =>
+    request("/ml/predict-batch", { method: "POST", body: JSON.stringify({ texts }) }),
+  analytics: () => request("/ml/analytics"),
   predictions: () => request("/ml/predictions"),
   feedback: (id, actualLabel) =>
     request(`/ml/predictions/${id}/feedback`, {

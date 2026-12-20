@@ -48,3 +48,20 @@ def test_predict_and_retrain():
         report = retrain.json()
         assert report["promoted"] is True
         assert report["feedback_count"] >= 2
+
+
+def test_predict_batch():
+    with TestClient(app) as client:
+        res = client.post(
+            "/predict-batch",
+            json={
+                "texts": [
+                    "Fast and reliable deployment with zero downtime",
+                    "Broken container build and constant timeout errors",
+                ]
+            },
+        )
+        assert res.status_code == 200
+        data = res.json()
+        assert len(data["results"]) == 2
+        assert data["results"][0]["priority"] in {"normal", "high"}

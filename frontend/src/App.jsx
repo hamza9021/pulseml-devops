@@ -92,20 +92,27 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [booting, setBooting] = useState(true);
   const [status, setStatus] = useState(null);
+  const [analytics, setAnalytics] = useState(null);
   const [predictions, setPredictions] = useState([]);
+  const [mode, setMode] = useState("single");
+  const [filter, setFilter] = useState("all");
   const [text, setText] = useState("");
+  const [batchText, setBatchText] = useState("");
   const [latestResult, setLatestResult] = useState(null);
+  const [batchSummary, setBatchSummary] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [retraining, setRetraining] = useState(false);
   const [message, setMessage] = useState("");
 
   async function refreshDashboard() {
-    const [statusData, predData] = await Promise.all([
+    const [statusData, predData, analyticsData] = await Promise.all([
       api.status().catch(() => null),
       api.predictions().catch(() => ({ predictions: [] })),
+      api.analytics().catch(() => null),
     ]);
     if (statusData) setStatus(statusData);
     if (predData?.predictions) setPredictions(predData.predictions);
+    if (analyticsData) setAnalytics(analyticsData);
   }
 
   useEffect(() => {
@@ -135,6 +142,7 @@ export default function App() {
     try {
       const data = await api.predict(text.trim());
       setLatestResult(data);
+      setBatchSummary(null);
       setText("");
       await refreshDashboard();
     } catch (err) {
@@ -142,6 +150,44 @@ export default function App() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function handleBatchPredict(e) {
+    e.preventDefault();
+    const lines = batchText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return;
+
+    setSubmitting(true);
+    setMessage("");
+    try {
+      const data = await api.predictBatch(lines);
+      setBatchSummary(data.summary);
+      setLatestResult(null);
+      setBatchText("");
+      await refreshDashboard();
+    } catch (err) {
+      setMessage(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function handleCsvUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const raw = String(reader.result || "");
+      const lines = raw
+        .split(/\r?\n/)
+        .map((line) => line.split(",")[0].replace(/^"|"$/g, "").trim())
+        .filter((line) => line && line.toLowerCase() !== "text");
+      setBatchText(lines.join("\n"));
+    };
+    reader.readAsText(file);
   }
 
   async function handleFeedback(id, actualLabel) {
@@ -218,24 +264,93 @@ export default function App() {
 
       {message && <div className="alert info">{message}</div>}
 
+      {analytics && (
+        <section className="analytics-strip">
+          <div className="stat">
+            <span className="muted">Total Analyzed</span>
+            <strong className="mono">{analytics.total}</strong>
+          </div>
+          <div className="stat">
+            <span className="muted">Positive / Negative</span>
+            <strong className="mono">
+              {analytics.positiveCount} / {analytics.negativeCount}
+            </strong>
+          </div>
+          <div className="stat">
+            <span className="muted">Urgent Alerts</span>
+            <strong className="mono urgent-text">{analytics.urgentCount}</strong>
+          </div>
+          <div className="stat">
+            <span className="muted">Live Feedback Accuracy</span>
+            <strong className="mono">
+              {analytics.liveAccuracy !== null
+                ? `${(analytics.liveAccuracy * 100).toFixed(1)}%`
+                : "Needs feedback"}
+            </strong>
+          </div>
+        </section>
+      )}
+
       <main className="grid">
         <section className="card">
-          <h2>Sentiment Inference</h2>
-          <p className="muted">
-            Run real-time cloud inference via Express &rarr; FastAPI scikit-learn.
-          </p>
-          <form onSubmit={handlePredict} className="stack">
-            <textarea
-              rows={3}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="e.g. Smooth container deployment with zero downtime..."
-              required
-            />
-            <button type="submit" className="btn primary" disabled={submitting}>
-              {submitting ? "Analyzing..." : "Analyze Sentiment"}
-            </button>
-          </form>
+          <div className="card-head">
+            <div>
+              <h2>Customer Review &amp; Ticket Triage</h2>
+              <p className="muted">
+                Analyze single text or batch-process reviews/CSV in parallel.
+              </p>
+            </div>
+            <div className="mode-toggle">
+              <button
+                type="button"
+                className={`chip ${mode === "single" ? "active-tab" : ""}`}
+                onClick={() => setMode("single")}
+              >
+                Single
+              </button>
+              <button
+                type="button"
+                className={`chip ${mode === "batch" ? "active-tab" : ""}`}
+                onClick={() => setMode("batch")}
+              >
+                Batch / CSV
+              </button>
+            </div>
+          </div>
+
+          {mode === "single" ? (
+            <form onSubmit={handlePredict} className="stack">
+              <textarea
+                rows={3}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="e.g. Smooth container deployment with zero downtime..."
+                required
+              />
+              <button type="submit" className="btn primary" disabled={submitting}>
+                {submitting ? "Analyzing..." : "Analyze Sentiment"}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleBatchPredict} className="stack">
+              <textarea
+                rows={4}
+                value={batchText}
+                onChange={(e) => setBatchText(e.target.value)}
+                placeholder={"Paste 1 review or support ticket per line...\nCheckout keeps timing out with 500 error\nSuper fast delivery and clean UI"}
+                required
+              />
+              <div className="batch-actions">
+                <label className="btn file-btn">
+                  Upload CSV
+                  <input type="file" accept=".csv,.txt" onChange={handleCsvUpload} hidden />
+                </label>
+                <button type="submit" className="btn primary" disabled={submitting}>
+                  {submitting ? "Processing Batch..." : "Run Batch Triage"}
+                </button>
+              </div>
+            </form>
+          )}
 
           {latestResult && (
             <div className="result-box">
@@ -243,6 +358,9 @@ export default function App() {
                 <span className={`badge ${latestResult.prediction.prediction}`}>
                   {latestResult.prediction.prediction}
                 </span>
+                {latestResult.prediction.priority === "high" && (
+                  <span className="badge urgent">Urgent Alert</span>
+                )}
                 <span className="mono">
                   {(latestResult.prediction.confidence * 100).toFixed(1)}% confidence
                 </span>
@@ -250,6 +368,19 @@ export default function App() {
               <div className="meta-row muted mono">
                 <span>Model v{latestResult.prediction.modelVersion}</span>
                 <span>{latestResult.prediction.latencyMs} ms</span>
+              </div>
+            </div>
+          )}
+
+          {batchSummary && (
+            <div className="result-box">
+              <div className="result-row">
+                <strong>Batch Complete ({batchSummary.total} items)</strong>
+                <span className="mono">{batchSummary.latencyMs} ms</span>
+              </div>
+              <div className="meta-row muted mono">
+                <span>+{batchSummary.positiveCount} Pos / -{batchSummary.negativeCount} Neg</span>
+                <span className="urgent-text">{batchSummary.urgentCount} Urgent</span>
               </div>
             </div>
           )}
@@ -329,10 +460,37 @@ export default function App() {
       </main>
 
       <section className="card history-card">
-        <h2>Recent Predictions &amp; Feedback Loop</h2>
-        <p className="muted">
-          Label predictions below to feed new ground-truth data into the next retrain cycle.
-        </p>
+        <div className="card-head">
+          <div>
+            <h2>Recent Predictions &amp; Triage Queue</h2>
+            <p className="muted">
+              High-confidence negative items are flagged Urgent. Label predictions to feed Continuous ML.
+            </p>
+          </div>
+          <div className="mode-toggle">
+            <button
+              type="button"
+              className={`chip ${filter === "all" ? "active-tab" : ""}`}
+              onClick={() => setFilter("all")}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              className={`chip ${filter === "urgent" ? "active-tab" : ""}`}
+              onClick={() => setFilter("urgent")}
+            >
+              Urgent
+            </button>
+            <button
+              type="button"
+              className={`chip ${filter === "unlabeled" ? "active-tab" : ""}`}
+              onClick={() => setFilter("unlabeled")}
+            >
+              Needs Feedback
+            </button>
+          </div>
+        </div>
         {predictions.length === 0 ? (
           <p className="muted">No predictions yet. Submit text above to begin.</p>
         ) : (
@@ -346,9 +504,22 @@ export default function App() {
               </tr>
             </thead>
             <tbody>
-              {predictions.map((item) => (
+              {predictions
+                .filter((item) => {
+                  if (filter === "urgent") {
+                    return item.priority === "high" || item.prediction === "negative";
+                  }
+                  if (filter === "unlabeled") return !item.actualLabel;
+                  return true;
+                })
+                .map((item) => (
                 <tr key={item._id}>
-                  <td>{item.text}</td>
+                  <td>
+                    {item.text}{" "}
+                    {item.priority === "high" && (
+                      <span className="badge urgent">Urgent</span>
+                    )}
+                  </td>
                   <td>
                     <span className={`badge ${item.prediction}`}>{item.prediction}</span>
                   </td>

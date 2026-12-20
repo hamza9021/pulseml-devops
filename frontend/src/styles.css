@@ -272,3 +272,54 @@ th {
 }
 .chip.active-pos { background: var(--pos-bg); color: var(--pos-fg); border-color: #86efac; }
 .chip.active-neg { background: var(--neg-bg); color: var(--neg-fg); border-color: #fca5a5; }
+
+.analytics-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.analytics-strip .stat {
+  background: var(--surface);
+}
+
+.mode-toggle {
+  display: flex;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.chip.active-tab {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+}
+
+.batch-actions {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.batch-actions .btn.primary {
+  flex: 1;
+}
+
+.file-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: row;
+  font-weight: 500;
+}
+
+.badge.urgent {
+  background: #fef3c7;
+  color: #92400e;
+  margin-left: 0.35rem;
+}
+
+.urgent-text {
+  color: #b45309;
+}

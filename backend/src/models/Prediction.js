@@ -23,6 +23,11 @@ const predictionSchema = new mongoose.Schema(
       type: Number,
       required: true,
     },
+    priority: {
+      type: String,
+      enum: ["normal", "high"],
+      default: "normal",
+    },
     modelVersion: {
       type: String,
       required: true,

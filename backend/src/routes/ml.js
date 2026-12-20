@@ -51,11 +51,15 @@ router.post("/predict", requireAuth, async (req, res, next) => {
       body: JSON.stringify({ text }),
     });
 
+    const priority =
+      result.prediction === "negative" && result.confidence >= 0.75 ? "high" : "normal";
+
     const record = await Prediction.create({
       userId: req.user.id,
       text,
       prediction: result.prediction,
       confidence: result.confidence,
+      priority,
       modelVersion: result.model_version,
       latencyMs: result.latency_ms,
     });
@@ -63,6 +67,84 @@ router.post("/predict", requireAuth, async (req, res, next) => {
     return res.status(201).json({
       prediction: record,
       probabilities: result.probabilities,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post("/predict-batch", requireAuth, async (req, res, next) => {
+  try {
+    const rawTexts = Array.isArray(req.body?.texts) ? req.body.texts : [];
+    const texts = rawTexts
+      .map((t) => String(t || "").trim())
+      .filter(Boolean)
+      .slice(0, 100);
+
+    if (texts.length === 0) {
+      return res.status(400).json({ error: "Provide at least one non-empty text line" });
+    }
+
+    const result = await callMlService("/predict-batch", {
+      method: "POST",
+      body: JSON.stringify({ texts }),
+    });
+
+    const docs = result.results.map((item) => ({
+      userId: req.user.id,
+      text: item.text,
+      prediction: item.prediction,
+      confidence: item.confidence,
+      priority: item.priority || "normal",
+      modelVersion: result.model_version,
+      latencyMs: result.latency_ms,
+    }));
+
+    const inserted = await Prediction.insertMany(docs);
+    const positiveCount = inserted.filter((d) => d.prediction === "positive").length;
+    const negativeCount = inserted.length - positiveCount;
+    const urgentCount = inserted.filter((d) => d.priority === "high").length;
+
+    return res.status(201).json({
+      items: inserted,
+      summary: {
+        total: inserted.length,
+        positiveCount,
+        negativeCount,
+        urgentCount,
+        modelVersion: result.model_version,
+        latencyMs: result.latency_ms,
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get("/analytics", requireAuth, async (req, res, next) => {
+  try {
+    const all = await Prediction.find({ userId: req.user.id })
+      .select("prediction priority actualLabel")
+      .lean();
+
+    const total = all.length;
+    const positiveCount = all.filter((p) => p.prediction === "positive").length;
+    const negativeCount = total - positiveCount;
+    const urgentCount = all.filter(
+      (p) => p.priority === "high" || (p.prediction === "negative" && !p.actualLabel)
+    ).length;
+    const withFeedback = all.filter((p) => p.actualLabel === "positive" || p.actualLabel === "negative");
+    const correctCount = withFeedback.filter((p) => p.prediction === p.actualLabel).length;
+    const liveAccuracy =
+      withFeedback.length > 0 ? Number((correctCount / withFeedback.length).toFixed(4)) : null;
+
+    return res.json({
+      total,
+      positiveCount,
+      negativeCount,
+      urgentCount,
+      feedbackCount: withFeedback.length,
+      liveAccuracy,
     });
   } catch (err) {
     return next(err);
