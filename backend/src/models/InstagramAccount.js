@@ -26,6 +26,11 @@ const instagramAccountSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    authProvider: {
+      type: String,
+      enum: ["instagram", "facebook_unified", "demo"],
+      default: "instagram",
+    },
     accessToken: {
       type: String,
       default: null,

@@ -131,6 +131,7 @@ async function recalculatePostStats(userId) {
 
 router.get("/auth-url", requireAuth, (req, res) => {
   const clientId = process.env.META_APP_ID;
+  const configId = process.env.META_CONFIG_ID;
   const redirectUri =
     process.env.INSTAGRAM_REDIRECT_URI ||
     `${req.protocol}://${req.get("host")}/api/instagram/callback`;
@@ -146,6 +147,20 @@ router.get("/auth-url", requireAuth, (req, res) => {
   const state = jwt.sign({ sub: req.user.id, purpose: "ig_oauth" }, JWT_SECRET, {
     expiresIn: "15m",
   });
+
+  if (configId) {
+    const params = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      config_id: configId,
+      response_type: "code",
+      state,
+    });
+    return res.json({
+      configured: true,
+      url: `https://www.facebook.com/v21.0/dialog/oauth?${params.toString()}`,
+    });
+  }
 
   const params = new URLSearchParams({
     client_id: clientId,
@@ -178,6 +193,50 @@ router.get("/callback", async (req, res) => {
     const redirectUri =
       process.env.INSTAGRAM_REDIRECT_URI ||
       `${req.protocol}://${req.get("host")}/api/instagram/callback`;
+
+    if (process.env.META_CONFIG_ID) {
+      const tokenParams = new URLSearchParams({
+        client_id: process.env.META_APP_ID || "",
+        client_secret: process.env.META_APP_SECRET || "",
+        redirect_uri: redirectUri,
+        code: String(code),
+      });
+      const tokenRes = await fetch(
+        `https://graph.facebook.com/v21.0/oauth/access_token?${tokenParams.toString()}`
+      );
+      const tokenData = await tokenRes.json();
+      if (!tokenRes.ok || !tokenData.access_token) {
+        throw new Error(tokenData.error?.message || "Failed to exchange Unified Login code");
+      }
+
+      const pagesRes = await fetch(
+        `https://graph.facebook.com/v21.0/me/accounts?fields=id,name,instagram_business_account{id,username}&access_token=${encodeURIComponent(tokenData.access_token)}`
+      );
+      const pagesData = await pagesRes.json();
+      const pageWithIg = (pagesData.data || []).find((p) => p.instagram_business_account);
+      if (!pageWithIg) {
+        throw new Error("No Instagram Business account linked to your Facebook Page");
+      }
+
+      const ig = pageWithIg.instagram_business_account;
+      await InstagramAccount.findOneAndUpdate(
+        { userId: payload.sub },
+        {
+          userId: payload.sub,
+          igUserId: String(ig.id),
+          username: ig.username || pageWithIg.name || "instagram_business",
+          connected: true,
+          isDemo: false,
+          authProvider: "facebook_unified",
+          accessToken: tokenData.access_token,
+          tokenExpiresAt: new Date(Date.now() + (tokenData.expires_in || 5184000) * 1000),
+          permissions: ["instagram_basic", "instagram_manage_comments"],
+        },
+        { upsert: true, new: true }
+      );
+
+      return res.redirect(`${frontendUrl}?ig=connected`);
+    }
 
     const tokenForm = new URLSearchParams({
       client_id: process.env.META_APP_ID || "",
@@ -323,8 +382,16 @@ router.post("/sync", requireAuth, async (req, res, next) => {
         return res.status(401).json({ error: "Instagram access token missing; please reconnect" });
       }
 
+      const isUnified = account.authProvider === "facebook_unified";
+      const graphBase = isUnified
+        ? `https://graph.facebook.com/v21.0/${account.igUserId}`
+        : "https://graph.instagram.com/v21.0/me";
+      const commentBase = isUnified
+        ? "https://graph.facebook.com/v21.0"
+        : "https://graph.instagram.com/v21.0";
+
       const mediaRes = await fetch(
-        `https://graph.instagram.com/v21.0/me/media?fields=id,caption,media_url,thumbnail_url,permalink,timestamp&limit=25&access_token=${encodeURIComponent(account.accessToken)}`
+        `${graphBase}/media?fields=id,caption,media_url,thumbnail_url,permalink,timestamp&limit=25&access_token=${encodeURIComponent(account.accessToken)}`
       );
       const mediaData = await mediaRes.json();
       if (!mediaRes.ok) {
@@ -347,7 +414,7 @@ router.post("/sync", requireAuth, async (req, res, next) => {
         );
 
         const commentsRes = await fetch(
-          `https://graph.instagram.com/v21.0/${m.id}/comments?fields=id,text,timestamp,username&limit=50&access_token=${encodeURIComponent(account.accessToken)}`
+          `${commentBase}/${m.id}/comments?fields=id,text,timestamp,username&limit=50&access_token=${encodeURIComponent(account.accessToken)}`
         );
         if (commentsRes.ok) {
           const commentsData = await commentsRes.json();
