@@ -242,6 +242,27 @@ router.get("/callback", async (req, res) => {
         }
       }
 
+      // Also check Business Portfolio owned/client Instagram accounts
+      if (!igId) {
+        const bizRes = await fetch(
+          `https://graph.facebook.com/v21.0/me/businesses?fields=id,name,owned_instagram_accounts{id,username},client_instagram_accounts{id,username}&access_token=${encodeURIComponent(tokenData.access_token)}`
+        );
+        const bizData = await bizRes.json();
+        for (const biz of bizData.data || []) {
+          const igAcc =
+            biz.owned_instagram_accounts?.data?.[0] ||
+            biz.client_instagram_accounts?.data?.[0];
+          if (igAcc?.id) {
+            igId = igAcc.id;
+            igUsername = igAcc.username || biz.name;
+            break;
+          }
+        }
+        if (!igId) {
+          console.error("Unified Login asset lookup details:", JSON.stringify({ pagesData, bizData }));
+        }
+      }
+
       if (!igId) {
         throw new Error("No Instagram Business account found in authorized assets");
       }
