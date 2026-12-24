@@ -3,6 +3,7 @@ import express from "express";
 import mongoose from "mongoose";
 import morgan from "morgan";
 import authRoutes from "./routes/auth.js";
+import instagramRoutes from "./routes/instagram.js";
 import mlRoutes from "./routes/ml.js";
 
 const app = express();
@@ -26,6 +27,7 @@ app.get("/health", async (_req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/ml", mlRoutes);
+app.use("/api/instagram", instagramRoutes);
 
 app.use((err, _req, res, _next) => {
   const status = err.status || 500;

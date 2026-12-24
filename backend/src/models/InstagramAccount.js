@@ -1,0 +1,49 @@
+import mongoose from "mongoose";
+
+const instagramAccountSchema = new mongoose.Schema(
+  {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      unique: true,
+      index: true,
+    },
+    igUserId: {
+      type: String,
+      required: true,
+    },
+    username: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    connected: {
+      type: Boolean,
+      default: true,
+    },
+    isDemo: {
+      type: Boolean,
+      default: false,
+    },
+    accessToken: {
+      type: String,
+      default: null,
+    },
+    tokenExpiresAt: {
+      type: Date,
+      default: null,
+    },
+    permissions: {
+      type: [String],
+      default: [],
+    },
+    lastSyncedAt: {
+      type: Date,
+      default: null,
+    },
+  },
+  { timestamps: true }
+);
+
+export const InstagramAccount = mongoose.model("InstagramAccount", instagramAccountSchema);

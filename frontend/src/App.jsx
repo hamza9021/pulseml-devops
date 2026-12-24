@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import InstagramDashboard from "./InstagramDashboard.jsx";
 import { api, getToken, setToken } from "./api.js";
 
 function AuthCard({ onAuth }) {
@@ -94,6 +95,7 @@ export default function App() {
   const [status, setStatus] = useState(null);
   const [analytics, setAnalytics] = useState(null);
   const [predictions, setPredictions] = useState([]);
+  const [activeTab, setActiveTab] = useState("triage");
   const [mode, setMode] = useState("single");
   const [filter, setFilter] = useState("all");
   const [text, setText] = useState("");
@@ -116,6 +118,18 @@ export default function App() {
   }
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const igParam = params.get("ig");
+    if (igParam === "connected") {
+      setActiveTab("instagram");
+      setMessage("Instagram account connected! Click Sync Now to fetch posts and comments.");
+      window.history.replaceState({}, "", window.location.pathname);
+    } else if (igParam === "error") {
+      setActiveTab("instagram");
+      setMessage("Instagram authorization was cancelled or failed.");
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+
     async function init() {
       if (!getToken()) {
         setBooting(false);
@@ -253,6 +267,22 @@ export default function App() {
             />
             {active ? `v${active.version} · ${(active.accuracy * 100).toFixed(1)}% acc` : "ML Offline"}
           </span>
+          <div className="mode-toggle">
+            <button
+              type="button"
+              className={`chip ${activeTab === "triage" ? "active-tab" : ""}`}
+              onClick={() => setActiveTab("triage")}
+            >
+              Text &amp; CSV Triage
+            </button>
+            <button
+              type="button"
+              className={`chip ${activeTab === "instagram" ? "active-tab" : ""}`}
+              onClick={() => setActiveTab("instagram")}
+            >
+              Instagram Sentiment
+            </button>
+          </div>
         </div>
         <div className="user-bar">
           <span className="muted">{user.email}</span>
@@ -263,6 +293,11 @@ export default function App() {
       </header>
 
       {message && <div className="alert info">{message}</div>}
+
+      {activeTab === "instagram" ? (
+        <InstagramDashboard onMessage={setMessage} />
+      ) : (
+        <>
 
       {analytics && (
         <section className="analytics-strip">
@@ -548,6 +583,8 @@ export default function App() {
           </table>
         )}
       </section>
+        </>
+      )}
     </div>
   );
 }

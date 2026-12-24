@@ -323,3 +323,66 @@ th {
 .urgent-text {
   color: #b45309;
 }
+
+.ig-connected-pill {
+  background: var(--pos-bg);
+  color: var(--pos-fg);
+  border-color: #86efac;
+}
+
+.big-num {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.small-sub {
+  font-size: 0.74rem;
+}
+
+.pos-text { color: var(--pos-fg); }
+.neg-text { color: var(--neg-fg); }
+
+.split-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #e2e8f0;
+}
+
+.split-pos {
+  background: #10b981;
+  height: 100%;
+}
+
+.split-neg {
+  background: #ef4444;
+  height: 100%;
+}
+
+.clickable-row {
+  cursor: pointer;
+}
+
+.clickable-row:hover {
+  background: var(--bg);
+}
+
+.selected-row {
+  background: #eff6ff;
+}
+
+.ig-post-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.ig-thumb {
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}

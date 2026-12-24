@@ -34,6 +34,10 @@ services:
       - MONGO_URI=${MONGO_URI:-mongodb://mongo:27017/merndevops}
       - JWT_SECRET=${JWT_SECRET:-change_this_in_production}
       - ML_SERVICE_URL=http://ml-service:8000
+      - META_APP_ID=${META_APP_ID:-}
+      - META_APP_SECRET=${META_APP_SECRET:-}
+      - INSTAGRAM_REDIRECT_URI=${INSTAGRAM_REDIRECT_URI:-}
+      - FRONTEND_URL=${FRONTEND_URL:-/}
     depends_on:
       mongo:
         condition: service_healthy

@@ -32,3 +32,15 @@ test("POST /api/ml/predict rejects unauthenticated requests", async () => {
     server.close();
   }
 });
+
+test("GET /api/instagram/dashboard rejects unauthenticated requests", async () => {
+  const server = app.listen(0);
+  const { port } = server.address();
+
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/instagram/dashboard`);
+    assert.equal(res.status, 401);
+  } finally {
+    server.close();
+  }
+});

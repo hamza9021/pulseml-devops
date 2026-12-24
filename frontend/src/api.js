@@ -44,4 +44,13 @@ export const api = {
       body: JSON.stringify({ actualLabel }),
     }),
   retrain: () => request("/ml/retrain", { method: "POST" }),
+  igAuthUrl: () => request("/instagram/auth-url"),
+  igDemoConnect: () => request("/instagram/demo-connect", { method: "POST" }),
+  igSync: () => request("/instagram/sync", { method: "POST" }),
+  igDisconnect: () => request("/instagram/disconnect", { method: "POST" }),
+  igDashboard: () => request("/instagram/dashboard"),
+  igPostComments: (postId, sentiment = "") =>
+    request(
+      `/instagram/posts/${postId}/comments${sentiment ? `?sentiment=${sentiment}` : ""}`
+    ),
 };
