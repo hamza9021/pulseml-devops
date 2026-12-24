@@ -214,17 +214,44 @@ router.get("/callback", async (req, res) => {
       );
       const pagesData = await pagesRes.json();
       const pageWithIg = (pagesData.data || []).find((p) => p.instagram_business_account);
-      if (!pageWithIg) {
-        throw new Error("No Instagram Business account linked to your Facebook Page");
+
+      let igId = pageWithIg?.instagram_business_account?.id;
+      let igUsername = pageWithIg?.instagram_business_account?.username || pageWithIg?.name;
+
+      // In Unified Login, Instagram assets can be granted directly without a Facebook Page
+      if (!igId) {
+        const appToken = `${process.env.META_APP_ID}|${process.env.META_APP_SECRET}`;
+        const debugRes = await fetch(
+          `https://graph.facebook.com/v21.0/debug_token?input_token=${encodeURIComponent(tokenData.access_token)}&access_token=${encodeURIComponent(appToken)}`
+        );
+        const debugData = await debugRes.json();
+        const scopes = debugData.data?.granular_scopes || [];
+        const igScope = scopes.find(
+          (s) => s.scope?.startsWith("instagram_") && Array.isArray(s.target_ids) && s.target_ids.length > 0
+        );
+        igId = igScope?.target_ids?.[0];
+
+        if (igId) {
+          const igRes = await fetch(
+            `https://graph.facebook.com/v21.0/${igId}?fields=id,username&access_token=${encodeURIComponent(tokenData.access_token)}`
+          );
+          if (igRes.ok) {
+            const igData = await igRes.json();
+            igUsername = igData.username || igUsername;
+          }
+        }
       }
 
-      const ig = pageWithIg.instagram_business_account;
+      if (!igId) {
+        throw new Error("No Instagram Business account found in authorized assets");
+      }
+
       await InstagramAccount.findOneAndUpdate(
         { userId: payload.sub },
         {
           userId: payload.sub,
-          igUserId: String(ig.id),
-          username: ig.username || pageWithIg.name || "instagram_business",
+          igUserId: String(igId),
+          username: igUsername || "instagram_business",
           connected: true,
           isDemo: false,
           authProvider: "facebook_unified",
