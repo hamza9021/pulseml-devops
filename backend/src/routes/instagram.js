@@ -218,17 +218,20 @@ router.get("/callback", async (req, res) => {
       let igId = pageWithIg?.instagram_business_account?.id;
       let igUsername = pageWithIg?.instagram_business_account?.username || pageWithIg?.name;
 
+      let debugData = null;
       // In Unified Login, Instagram assets can be granted directly without a Facebook Page
       if (!igId) {
         const appToken = `${process.env.META_APP_ID}|${process.env.META_APP_SECRET}`;
         const debugRes = await fetch(
           `https://graph.facebook.com/v21.0/debug_token?input_token=${encodeURIComponent(tokenData.access_token)}&access_token=${encodeURIComponent(appToken)}`
         );
-        const debugData = await debugRes.json();
+        debugData = await debugRes.json();
         const scopes = debugData.data?.granular_scopes || [];
-        const igScope = scopes.find(
-          (s) => s.scope?.startsWith("instagram_") && Array.isArray(s.target_ids) && s.target_ids.length > 0
-        );
+        const igScope =
+          scopes.find(
+            (s) => s.scope?.startsWith("instagram_") && Array.isArray(s.target_ids) && s.target_ids.length > 0
+          ) ||
+          scopes.find((s) => Array.isArray(s.target_ids) && s.target_ids.length > 0);
         igId = igScope?.target_ids?.[0];
 
         if (igId) {
@@ -259,7 +262,10 @@ router.get("/callback", async (req, res) => {
           }
         }
         if (!igId) {
-          console.error("Unified Login asset lookup details:", JSON.stringify({ pagesData, bizData }));
+          console.error(
+            "Unified Login asset lookup details:",
+            JSON.stringify({ pagesData, bizData, debugData })
+          );
         }
       }
 
