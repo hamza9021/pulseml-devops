@@ -1,14 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 
 export default function InstagramDashboard({ onMessage }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [autoSync, setAutoSync] = useState(true);
   const [selectedPost, setSelectedPost] = useState(null);
   const [comments, setComments] = useState([]);
   const [commentFilter, setCommentFilter] = useState("");
   const [loadingComments, setLoadingComments] = useState(false);
+  const syncingRef = useRef(false);
+  const selectedPostRef = useRef(null);
+  const filterRef = useRef("");
+
+  selectedPostRef.current = selectedPost;
+  filterRef.current = commentFilter;
 
   async function loadDashboard() {
     try {
@@ -24,6 +31,32 @@ export default function InstagramDashboard({ onMessage }) {
   useEffect(() => {
     loadDashboard();
   }, []);
+
+  useEffect(() => {
+    if (!data?.account || !autoSync) return undefined;
+
+    const timer = setInterval(async () => {
+      if (syncingRef.current) return;
+      syncingRef.current = true;
+      try {
+        await api.igSync();
+        await loadDashboard();
+        if (selectedPostRef.current) {
+          const res = await api.igPostComments(
+            selectedPostRef.current._id,
+            filterRef.current
+          );
+          setComments(res.comments || []);
+        }
+      } catch {
+        // Silent background retry on next tick
+      } finally {
+        syncingRef.current = false;
+      }
+    }, 15000);
+
+    return () => clearInterval(timer);
+  }, [data?.account?.igUserId, autoSync]);
 
   async function handleConnectInstagram() {
     setBusy(true);
@@ -167,6 +200,14 @@ export default function InstagramDashboard({ onMessage }) {
               <span className="dot green" />
               Instagram connected
             </span>
+            <button
+              type="button"
+              className={`chip ${autoSync ? "active-tab" : ""}`}
+              onClick={() => setAutoSync((v) => !v)}
+              title="Automatically sync new Instagram comments every 15 seconds"
+            >
+              Auto-Sync: {autoSync ? "ON (15s)" : "OFF"}
+            </button>
             <button type="button" className="btn" onClick={handleSync} disabled={busy}>
               {busy ? "Syncing..." : "Sync Now"}
             </button>

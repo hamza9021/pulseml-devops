@@ -445,13 +445,14 @@ router.post("/sync", requireAuth, async (req, res, next) => {
         : "https://graph.instagram.com/v21.0";
 
       const mediaRes = await fetch(
-        `${graphBase}/media?fields=id,caption,media_url,thumbnail_url,permalink,timestamp&limit=25&access_token=${encodeURIComponent(account.accessToken)}`
+        `${graphBase}/media?fields=id,caption,comments_count,media_url,thumbnail_url,permalink,timestamp&limit=25&access_token=${encodeURIComponent(account.accessToken)}`
       );
       const mediaData = await mediaRes.json();
       if (!mediaRes.ok) {
         throw new Error(mediaData.error?.message || "Failed to fetch Instagram media");
       }
 
+      let commentErrors = 0;
       for (const m of mediaData.data || []) {
         const post = await InstagramPost.findOneAndUpdate(
           { userId: req.user.id, igPostId: m.id },
@@ -468,29 +469,37 @@ router.post("/sync", requireAuth, async (req, res, next) => {
         );
 
         const commentsRes = await fetch(
-          `${commentBase}/${m.id}/comments?fields=id,text,timestamp,username&limit=50&access_token=${encodeURIComponent(account.accessToken)}`
+          `${commentBase}/${m.id}/comments?fields=id,text,timestamp,username,from&limit=50&access_token=${encodeURIComponent(account.accessToken)}`
         );
-        if (commentsRes.ok) {
-          const commentsData = await commentsRes.json();
-          for (const c of commentsData.data || []) {
-            if (!c.text) continue;
-            await InstagramComment.findOneAndUpdate(
-              { userId: req.user.id, igCommentId: c.id },
-              {
-                $setOnInsert: {
-                  userId: req.user.id,
-                  postId: post._id,
-                  igPostId: m.id,
-                  igCommentId: c.id,
-                  text: c.text,
-                  authorUsername: c.username || null,
-                  commentedAt: c.timestamp ? new Date(c.timestamp) : new Date(),
-                  analysisStatus: "pending",
-                },
-              },
-              { upsert: true }
+        const commentsData = await commentsRes.json();
+        if (!commentsRes.ok) {
+          commentErrors += 1;
+          if (commentErrors <= 2) {
+            console.error(
+              `Instagram comments fetch error for media ${m.id}:`,
+              JSON.stringify(commentsData)
             );
           }
+          continue;
+        }
+        for (const c of commentsData.data || []) {
+          if (!c.text) continue;
+          await InstagramComment.findOneAndUpdate(
+            { userId: req.user.id, igCommentId: c.id },
+            {
+              $setOnInsert: {
+                userId: req.user.id,
+                postId: post._id,
+                igPostId: m.id,
+                igCommentId: c.id,
+                text: c.text,
+                authorUsername: c.username || c.from?.username || null,
+                commentedAt: c.timestamp ? new Date(c.timestamp) : new Date(),
+                analysisStatus: "pending",
+              },
+            },
+            { upsert: true }
+          );
         }
       }
     }
