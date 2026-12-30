@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import InstagramDashboard from "./InstagramDashboard.jsx";
+import { InstagramLogo, PulseLogo } from "./Icons.jsx";
 import { api, getToken, setToken } from "./api.js";
 
 function AuthCard({ onAuth }) {
@@ -31,8 +32,15 @@ function AuthCard({ onAuth }) {
   return (
     <div className="auth-wrap">
       <div className="card auth-card">
-        <h1>PulseML</h1>
-        <p className="muted">Minimalist sentiment inference & continuous ML</p>
+        <div className="auth-brand">
+          <PulseLogo size={34} />
+          <div>
+            <h1>PulseML</h1>
+            <p className="muted" style={{ marginBottom: 0 }}>
+              Sentiment intelligence &amp; continuous ML
+            </p>
+          </div>
+        </div>
         <form onSubmit={handleSubmit} className="stack">
           {mode === "register" && (
             <label>
@@ -260,14 +268,17 @@ export default function App() {
     <div className="page">
       <header className="topbar">
         <div className="brand">
-          <strong>PulseML</strong>
-          <span className="pill">
+          <div className="brand-mark">
+            <PulseLogo size={28} />
+            <strong>PulseML</strong>
+          </div>
+          <span className="pill status-pill">
             <span
-              className={`dot ${status?.mlServiceConnected ? "green" : "red"}`}
+              className={`dot ${status?.mlServiceConnected ? "green pulse" : "red"}`}
             />
             {active ? `v${active.version} · ${(active.accuracy * 100).toFixed(1)}% acc` : "ML Offline"}
           </span>
-          <div className="mode-toggle">
+          <div className="mode-toggle nav-tabs">
             <button
               type="button"
               className={`chip ${activeTab === "triage" ? "active-tab" : ""}`}
@@ -277,10 +288,11 @@ export default function App() {
             </button>
             <button
               type="button"
-              className={`chip ${activeTab === "instagram" ? "active-tab" : ""}`}
+              className={`chip tab-with-icon ${activeTab === "instagram" ? "active-tab" : ""}`}
               onClick={() => setActiveTab("instagram")}
             >
-              Instagram Sentiment
+              <InstagramLogo size={15} />
+              <span>Instagram Sentiment</span>
             </button>
           </div>
         </div>

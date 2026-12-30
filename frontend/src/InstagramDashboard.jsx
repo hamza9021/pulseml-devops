@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { InstagramLogo } from "./Icons.jsx";
 import { api } from "./api.js";
 
 export default function InstagramDashboard({ onMessage }) {
@@ -154,20 +155,29 @@ export default function InstagramDashboard({ onMessage }) {
   if (!account) {
     return (
       <section className="card ig-connect-card">
+        <div className="ig-hero-badge">
+          <InstagramLogo size={42} />
+        </div>
         <h2>Instagram Sentiment Analysis</h2>
-        <p className="muted">
+        <p className="muted ig-hero-sub">
           Connect an Instagram Professional account to fetch eligible posts and comments,
-          analyze each comment with PulseML&apos;s existing sentiment model, and review
-          post-wise feedback.
+          analyze each comment with PulseML&apos;s sentiment model, and review
+          post-wise feedback in real time.
         </p>
-        <div className="batch-actions" style={{ maxWidth: 460 }}>
+        <div className="ig-feature-pills">
+          <span className="pill">15s Auto-Sync</span>
+          <span className="pill">Post-wise Breakdown</span>
+          <span className="pill">TF-IDF + Logistic Regression</span>
+        </div>
+        <div className="batch-actions ig-hero-actions">
           <button
             type="button"
-            className="btn primary"
+            className="btn ig-primary"
             onClick={handleConnectInstagram}
             disabled={busy}
           >
-            {busy ? "Please wait..." : "Connect Instagram"}
+            <InstagramLogo size={17} />
+            <span>{busy ? "Please wait..." : "Connect Instagram"}</span>
           </button>
           <button
             type="button"
@@ -186,14 +196,19 @@ export default function InstagramDashboard({ onMessage }) {
     <div className="stack">
       <div className="card ig-header-card">
         <div className="card-head">
-          <div>
-            <h2>Instagram Sentiment Dashboard</h2>
-            <p className="muted" style={{ marginBottom: 0 }}>
-              Connected as <strong>@{account.username}</strong>
-              {account.lastSyncedAt
-                ? ` · Last synced ${new Date(account.lastSyncedAt).toLocaleString()}`
-                : ""}
-            </p>
+          <div className="ig-title-row">
+            <div className="ig-header-icon">
+              <InstagramLogo size={32} />
+            </div>
+            <div>
+              <h2>Instagram Sentiment Dashboard</h2>
+              <p className="muted" style={{ marginBottom: 0 }}>
+                Connected as <strong>@{account.username}</strong>
+                {account.lastSyncedAt
+                  ? ` · Last synced ${new Date(account.lastSyncedAt).toLocaleString()}`
+                  : ""}
+              </p>
+            </div>
           </div>
           <div className="mode-toggle">
             <span className="pill ig-connected-pill">
@@ -251,57 +266,63 @@ export default function InstagramDashboard({ onMessage }) {
         {posts.length === 0 ? (
           <p className="muted">No eligible posts found yet. Click Sync Now to fetch posts.</p>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Instagram post</th>
-                <th>Comments</th>
-                <th>Positive</th>
-                <th>Negative</th>
-                <th>Sentiment split</th>
-              </tr>
-            </thead>
-            <tbody>
-              {posts.map((post) => {
-                const total = post.analyzedCount || 0;
-                const posPct = total > 0 ? Math.round((post.positiveCount / total) * 100) : 0;
-                const negPct = total > 0 ? 100 - posPct : 0;
-                const isSelected = selectedPost?._id === post._id;
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Instagram post</th>
+                  <th>Comments</th>
+                  <th>Positive</th>
+                  <th>Negative</th>
+                  <th>Sentiment split</th>
+                </tr>
+              </thead>
+              <tbody>
+                {posts.map((post) => {
+                  const total = post.analyzedCount || 0;
+                  const posPct = total > 0 ? Math.round((post.positiveCount / total) * 100) : 0;
+                  const negPct = total > 0 ? 100 - posPct : 0;
+                  const isSelected = selectedPost?._id === post._id;
 
-                return (
-                  <tr
-                    key={post._id}
-                    className={`clickable-row ${isSelected ? "selected-row" : ""}`}
-                    onClick={() => openPost(post, "")}
-                  >
-                    <td>
-                      <div className="ig-post-cell">
-                        {post.mediaUrl && (
-                          <img src={post.mediaUrl} alt="" className="ig-thumb" />
-                        )}
-                        <span>{post.caption || "(No caption)"}</span>
-                      </div>
-                    </td>
-                    <td className="mono">{total}</td>
-                    <td className="mono">
-                      {total > 0 ? `${posPct}%` : <span className="muted">No comments analyzed</span>}
-                    </td>
-                    <td className="mono">{total > 0 ? `${negPct}%` : "—"}</td>
-                    <td style={{ minWidth: 160 }}>
-                      {total > 0 ? (
-                        <div className="split-bar">
-                          <div className="split-pos" style={{ width: `${posPct}%` }} />
-                          <div className="split-neg" style={{ width: `${negPct}%` }} />
+                  return (
+                    <tr
+                      key={post._id}
+                      className={`clickable-row ${isSelected ? "selected-row" : ""}`}
+                      onClick={() => openPost(post, "")}
+                    >
+                      <td>
+                        <div className="ig-post-cell">
+                          {post.mediaUrl ? (
+                            <img src={post.mediaUrl} alt="" className="ig-thumb" />
+                          ) : (
+                            <div className="ig-thumb ig-thumb-fallback">
+                              <InstagramLogo size={18} />
+                            </div>
+                          )}
+                          <span>{post.caption || "(No caption)"}</span>
                         </div>
-                      ) : (
-                        <span className="muted">—</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      </td>
+                      <td className="mono">{total}</td>
+                      <td className="mono">
+                        {total > 0 ? `${posPct}%` : <span className="muted">No comments analyzed</span>}
+                      </td>
+                      <td className="mono">{total > 0 ? `${negPct}%` : "—"}</td>
+                      <td style={{ minWidth: 160 }}>
+                        {total > 0 ? (
+                          <div className="split-bar">
+                            <div className="split-pos" style={{ width: `${posPct}%` }} />
+                            <div className="split-neg" style={{ width: `${negPct}%` }} />
+                          </div>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 
